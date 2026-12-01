@@ -8,5 +8,5 @@ window.GG_AFFILIATE = {
   //   'https://redirect.viglink.com?key=YOUR_KEY&u={url}'
   wrap: '',
   // Stores the wrapper should leave alone (hosts, no www.).
-  skip: ['elfster.com'],
+  skip: [],
 };

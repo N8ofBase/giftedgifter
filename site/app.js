@@ -206,7 +206,7 @@
           h('p', {}, 'Your phone keeps this icon separate from your browser, so sign in once here. Got a sign-in link or code instead of an email? Tap below and enter the code (the 8 letters at the end of your link).'),
           h('button', { onclick: kidSignInModal }, 'Sign in with your code'))),
       h('div', { class: 'features' },
-        feature('📝', 'Your list, your way', 'Type an idea, paste a link from any store, or snap a photo. Even link your Elfster or Amazon lists.'),
+        feature('📝', 'Your list, your way', 'Type an idea, paste a link from any store, or snap a photo. Even link your Amazon wish list.'),
         feature('🎩', 'Draw names', 'Secret assignments with rules — spouses and housemates never draw each other.'),
         feature('🤫', 'Surprise stays safe', 'Gifters mark what they bought. You never see what\'s been bought for you.'),
         feature('⚡', 'Always up to date', 'Lists and purchases update live for everyone in the group.')));
@@ -245,7 +245,7 @@
         h('div', { class: 'card stack' }, h('h2', {}, 'Start a group'), h('p', { class: 'muted small' }, 'A gift exchange with a name draw, or just a family or friends group that shares lists.'), h('button', { onclick: newGroupModal }, '+ New group')),
         joinCard()),
       h('div', { class: 'section card row between' },
-        h('div', {}, h('h3', {}, 'Your Groups List'), h('p', { class: 'muted small', style: 'margin:0' }, 'One list, shared with everyone in your groups. Even link your Elfster or Amazon lists.')),
+        h('div', {}, h('h3', {}, 'Your Groups List'), h('p', { class: 'muted small', style: 'margin:0' }, 'One list, shared with everyone in your groups. Even link your Amazon wish list.')),
         h('a', { class: 'btn ghost', href: '#/list' }, 'Edit Groups List')));
   }
   function countdown(d) {
@@ -618,7 +618,7 @@
     const aud = audiencePicker(existing ? i.groups : defaultGroups);
     let imageKey = i.imageKey || '';
     const title = h('input', { value: i.title || '', placeholder: 'What would you like?', maxlength: 140 });
-    const url = h('input', { type: 'url', value: i.url || '', placeholder: 'A product, or your whole Elfster or Amazon list', inputmode: 'url' });
+    const url = h('input', { type: 'url', value: i.url || '', placeholder: 'A product, or your whole Amazon wish list', inputmode: 'url' });
     const price = h('input', { value: i.price || '', placeholder: '$25 (optional)', maxlength: 24 });
     const qty = h('input', { type: 'number', min: 1, max: 20, value: i.qty || 1 });
     const priority = h('select', {}, h('option', { value: 0 }, 'Would be nice'), h('option', { value: 1 }, 'Really want'), h('option', { value: 2 }, '★ Most wanted'), h('option', { value: 3 }, 'I NEED THIS!'), h('option', { value: 4 }, 'Parent suggestion'));
@@ -726,7 +726,6 @@
     try {
       const x = new URL(u);
       const hn = x.hostname, pn = x.pathname;
-      if (/elfster\./i.test(hn)) return 'My Elfster wish list';
       if (/amazon\.|amzn\./i.test(hn) && /wishlist|registry|\/hz\//i.test(pn)) return 'My Amazon wish list';
       const parts = x.pathname.split('/').filter((p) => p && !/^(dp|gp|product|p|ip|itm|item|products|s)$/i.test(p) && !/^[A-Z0-9]{10}$/.test(p) && !/^\d+$/.test(p));
       const best = parts.sort((a, b) => b.length - a.length)[0];

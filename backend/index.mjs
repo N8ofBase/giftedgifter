@@ -52,7 +52,6 @@ function cleanItem(b, uid) {
 // Whole wish lists from other sites get a friendly name.
 function listTitle(x) {
   const h = x.hostname, p = x.pathname;
-  if (/elfster\./i.test(h)) return 'My Elfster wish list';
   if (/amazon\.|amzn\./i.test(h) && /wishlist|registry|\/hz\//i.test(p)) return 'My Amazon wish list';
   if (/target\.com/i.test(h) && /registry|list/i.test(p)) return 'My Target list';
   if (/walmart\.com/i.test(h) && /lists|registry/i.test(p)) return 'My Walmart list';
