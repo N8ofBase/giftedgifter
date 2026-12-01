@@ -265,7 +265,8 @@
   }
 
   function modal(title, body, buttons) {
-    const back = h('div', { class: 'modal-back', onclick: (e) => e.target === back && close() });
+    // Clicking outside never closes a dialog (it was too easy to lose what you typed); use Cancel.
+    const back = h('div', { class: 'modal-back' });
     const close = () => back.remove();
     back.append(h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('h2', {}, title), body, h('div', { class: 'row end' }, h('button', { class: 'ghost', onclick: close }, 'Cancel'), ...(buttons(close) || []))));
