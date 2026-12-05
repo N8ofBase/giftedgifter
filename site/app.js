@@ -333,7 +333,7 @@
       if (navigator.share) { try { await navigator.share({ title: g.name, text: `Join "${g.name}" on Gifted Gifter`, url: link }); return; } catch (e) { if (e.name === 'AbortError') return; } }
       await navigator.clipboard.writeText(link); toast('Invite link copied');
     };
-    const notInDraw = g.drawnAt ? g.members.filter((m) => !m.inDraw) : [];
+    const notInDraw = g.drawnAt ? g.members.filter((m) => !m.inDraw && !m.sitsOut) : [];
     paint(
       h('a', { class: 'back', href: '#/' }, '← All groups'),
       h('h1', {}, g.name),
@@ -346,15 +346,15 @@
         h('h3', {}, 'Shared lists'),
         h('p', { class: 'muted small', style: 'margin:0' }, 'Everyone here can see each other\'s lists. Mark things off when you buy them — the person the list belongs to never sees what\'s been bought.'))
       : h('div', { class: 'section' }, g.giftingTo ? assignment(g) : h('div', { class: 'card' },
-        h('h3', {}, g.drawnAt ? 'You joined after the draw' : 'Names haven\'t been drawn yet'),
-        h('p', { class: 'muted small', style: 'margin:0' }, g.drawnAt ? 'Ask the organizer to redraw so you\'re included.' : (g.admin ? 'When everyone has joined, draw names below.' : 'The organizer will draw names once everyone has joined. You can still browse lists and mark things bought.')))),
+        h('h3', {}, g.sittingOut ? 'You\'re sitting out the draw' : g.drawnAt ? 'You joined after the draw' : 'Names haven\'t been drawn yet'),
+        h('p', { class: 'muted small', style: 'margin:0' }, g.sittingOut ? 'You won\'t give or get a draw gift in this group, but you can still share your list and mark things bought.' : g.drawnAt ? 'Ask the organizer to redraw so you\'re included.' : (g.admin ? 'When everyone has joined, draw names below.' : 'The organizer will draw names once everyone has joined. You can still browse lists and mark things bought.')))),
       h('div', { class: 'section card' },
         h('div', { class: 'row between' }, h('h2', { style: 'margin:0' }, 'People'), h('span', { class: 'live-dot' + (live.sock && live.sock.readyState === 1 ? ' on' : ''), title: 'Live updates' })),
         h('div', {}, g.members.map((m) => h('a', { class: 'member', href: m.id === g.you ? '#/list' : `#/g/${gid}/u/${m.id}` },
           avatar(m.name, m.id),
           h('div', { class: 'grow' },
             h('div', { class: 'name' }, m.name, m.id === g.you ? ' (you)' : '', m.id === g.ownerId ? ' · organizer' : ''),
-            h('div', { class: 'muted small' }, m.items ? `${m.items} on their list` : 'No list yet')),
+            h('div', { class: 'muted small' }, (m.items ? `${m.items} on their list` : 'No list yet') + (g.kind !== 'lists' && m.sitsOut ? ' · sitting out the draw' : ''))),
           h('span', { class: 'muted' }, '›'))))),
       limited() ? null : h('div', { class: 'section card stack' },
         h('h2', {}, 'Invite people'),
@@ -386,6 +386,11 @@
         h('div', { class: 'stack', style: 'margin-top:14px' }, groupDetailButtons(g)));
     }
     const rules = g.rules || { households: {}, exclusions: [], noPairs: false };
+    const skip = new Set(rules.skip || []);
+    const inDrawBoxes = g.members.map((m) => {
+      const cb = h('input', { type: 'checkbox', checked: !skip.has(m.id), value: m.id });
+      return { cb, el: h('label', { class: 'check', style: 'margin:6px 0' }, cb, m.name) };
+    });
     const labels = [...new Set(Object.values(rules.households))];
     const dl = h('datalist', { id: 'hh-labels' }, labels.map((l) => h('option', { value: l })));
     const hhInputs = {};
@@ -406,13 +411,18 @@
     const value = () => ({
       households: Object.fromEntries(Object.entries(hhInputs).map(([k, i]) => [k, i.value.trim()]).filter(([, v]) => v)),
       exclusions: ex, noPairs: noPairs.checked,
+      skip: inDrawBoxes.filter((b) => !b.cb.checked).map((b) => b.cb.value),
     });
+    const drawCount = () => inDrawBoxes.filter((b) => b.cb.checked).length;
     const saveRules = () => api('PUT', '/groups/' + g.id, { rules: value() });
 
     return h('details', { class: 'section card admin', open: !g.drawnAt },
       h('summary', {}, 'Organizer tools'),
       h('div', { class: 'stack', style: 'margin-top:14px' },
-        h('h3', {}, 'Households'),
+        h('h3', {}, 'Who\'s in the draw'),
+        h('p', { class: 'muted small' }, 'Untick anyone who should sit this one out. They stay in the group and keep sharing lists — they just don\'t give or get a draw gift.'),
+        h('div', {}, inDrawBoxes.map((b) => b.el)),
+        h('h3', { style: 'margin-top:20px' }, 'Households'),
         h('p', { class: 'muted small' }, 'People with the same household label never draw each other — use it for spouses, partners, or anyone who lives together.'),
         dl, h('div', {}, hhRows),
         h('h3', { style: 'margin-top:20px' }, 'Never pair'),
@@ -431,13 +441,14 @@
                 h('button', { class: 'gold', onclick: () => confirmDraw(true) }, 'Redraw everyone'),
                 h('button', { class: 'ghost', onclick: () => confirm('Clear the draw? Everyone loses their match.') && act(async () => { await api('DELETE', `/groups/${g.id}/draw`); currentRender(true); }, 'Draw cleared') }, 'Clear draw')))
           : h('div', {},
-              h('p', { class: 'small muted' }, g.members.length < 3 ? 'You need at least 3 people.' : `Ready with ${g.members.length} people. Your rules are saved first.`),
-              h('button', { class: 'gold', disabled: g.members.length < 3, onclick: () => confirmDraw(false) }, '🎩 Draw names')),
+              h('p', { class: 'small muted' }, (g.members.length - skip.size) < 3 ? 'You need at least 3 people in the draw.' : `Ready with ${g.members.length - skip.size} people${skip.size ? ` (${skip.size} sitting out)` : ''}. Your rules are saved first.`),
+              h('button', { class: 'gold', onclick: () => confirmDraw(false) }, '🎩 Draw names')),
         h('h3', { style: 'margin-top:20px' }, 'Group details'),
         groupDetailButtons(g)));
 
     function confirmDraw(again) {
-      if (!confirm(again ? 'Redraw? Everyone gets a new match — let people know!' : `Draw names for ${g.members.length} people now?`)) return;
+      if (drawCount() < 3) return toast('You need at least 3 people in the draw', true);
+      if (!confirm(again ? 'Redraw? Everyone gets a new match — let people know!' : `Draw names for ${drawCount()} people now?`)) return;
       act(async () => { await saveRules(); await api('POST', `/groups/${g.id}/draw`); currentRender(true); }, 'Names drawn! 🎉');
     }
   }

@@ -329,12 +329,14 @@ async function getGroup(db, uid, gid) {
   const draw = meta.drawnAt ? await db.get('GROUP#' + gid, 'DRAW#' + uid) : null;
   const drawnIds = meta.drawnAt ? new Set((await db.query('GROUP#' + gid, 'DRAW#')).map((d) => d.giver)) : null;
   const byId = Object.fromEntries(ms.map((m) => [m.uid, m]));
+  const skipSet = new Set((meta.rules && meta.rules.skip) || []);
   return {
     id: meta.id, name: meta.name, kind: kindOf(meta), code: meta.code, budget: meta.budget, date: meta.date, notes: meta.notes,
     admin, ownerId: meta.ownerId, drawnAt: meta.drawnAt,
-    members: ms.map((m) => ({ id: m.uid, name: m.name, items: counts[m.uid] || 0, inDraw: drawnIds ? drawnIds.has(m.uid) : null }))
+    members: ms.map((m) => ({ id: m.uid, name: m.name, items: counts[m.uid] || 0, inDraw: drawnIds ? drawnIds.has(m.uid) : null, sitsOut: skipSet.has(m.uid) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
     you: uid,
+    sittingOut: skipSet.has(uid),
     giftingTo: draw && byId[draw.receiver] ? { id: draw.receiver, name: byId[draw.receiver].name } : null,
     rules: admin ? meta.rules : undefined,
   };
@@ -360,7 +362,9 @@ async function putGroup(db, uid, gid, b) {
     for (const [k, v] of Object.entries(b.rules.households || {})) if (ids.has(k) && line(v, 30)) hh[k] = line(v, 30);
     const ex = (Array.isArray(b.rules.exclusions) ? b.rules.exclusions : [])
       .filter((p) => Array.isArray(p) && p.length === 2 && ids.has(p[0]) && ids.has(p[1]) && p[0] !== p[1]).slice(0, 200);
-    meta.rules = { households: hh, exclusions: ex, noPairs: !!b.rules.noPairs };
+    // skip: members sitting out the draw (they stay in the group and keep sharing lists)
+    const skip = [...new Set((Array.isArray(b.rules.skip) ? b.rules.skip : []).filter((u) => ids.has(u)))];
+    meta.rules = { households: hh, exclusions: ex, noPairs: !!b.rules.noPairs, skip };
   }
   const prev = meta.v;
   meta.v = prev + 1;
@@ -455,8 +459,10 @@ async function runDraw(db, uid, gid) {
   if (meta.ownerId !== uid) fail(403, 'Only the organizer can draw names');
   if (kindOf(meta) === 'lists') fail(400, 'This group just shares lists — switch it to a gift exchange to draw names');
   const ms = await members(db, gid);
-  if (ms.length < 3) fail(400, 'You need at least 3 people to draw names');
-  const result = drawNames(ms.map((m) => m.uid), meta.rules || {});
+  const skip = new Set((meta.rules && meta.rules.skip) || []);
+  const players = ms.filter((m) => !skip.has(m.uid));
+  if (players.length < 3) fail(400, 'You need at least 3 people in the draw');
+  const result = drawNames(players.map((m) => m.uid), meta.rules || {});
   if (!result) fail(409, 'No draw fits those rules — loosen a household or exclusion and try again');
   for (const d of await db.query('GROUP#' + gid, 'DRAW#')) await db.del(d.pk, d.sk);
   for (const [giver, receiver] of Object.entries(result)) await db.put({ pk: 'GROUP#' + gid, sk: 'DRAW#' + giver, giver, receiver });
