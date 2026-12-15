@@ -510,7 +510,7 @@
       const path = `/groups/${ctx.gid}/lists/${encodeURIComponent(ctx.owner)}/items/${i.id}/bought`;
       if (!i.bought) actions.append(h('button', { class: 'small', onclick: (e) => { e.target.disabled = true; act(async () => { await api('POST', path); currentRender(true); }, `Marked bought — it's on your Shopping page`).then(() => { e.target.disabled = false; }); } }, '✓ I bought this'));
       else if (i.bought.mine) actions.append(h('span', { class: 'bought-tag' }, '✓ You bought this'), h('button', { class: 'link', onclick: () => act(async () => { await api('DELETE', path); currentRender(true); }, 'Unmarked') }, 'Undo'));
-      else actions.append(h('span', { class: 'bought-tag' }, `✓ Bought by ${i.bought.by}`));
+      else actions.append(h('span', { class: 'bought-tag' }, '✓ Already bought'));
     }
     return h('article', { class: 'card item' + (i.bought ? ' is-bought' : ''), 'data-id': i.id }, photo,
       h('div', { class: 'body' },

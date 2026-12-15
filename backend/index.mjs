@@ -114,7 +114,8 @@ function itemOut(i, viewer) {
   }
   if (i.imageKey) o.imageUrl = presign('GET', i.imageKey, 6 * 3600);
   // The owner never learns what was bought. Everyone else sees it so nobody double-buys.
-  if (viewer !== i.owner && i.boughtBy) o.bought = { by: i.boughtName, mine: i.boughtBy === viewer, at: i.boughtAt };
+  // Others see only that it's bought, never by whom; the buyer sees it's theirs (to undo).
+  if (viewer !== i.owner && i.boughtBy) o.bought = { mine: i.boughtBy === viewer, at: i.boughtAt };
   return o;
 }
 // 3 I NEED THIS! > 2 most wanted > 1 really want > 4 parent suggestion > 0 nice
@@ -432,7 +433,7 @@ async function setBought(db, claims, gid, owner, id, on) {
   if (!row || !visibleIn(row, gid)) fail(404, 'That item was removed');
   const p = await profile(db, claims);
   if (on) {
-    if (row.boughtBy && row.boughtBy !== uid) fail(409, `${row.boughtName} already bought this`);
+    if (row.boughtBy && row.boughtBy !== uid) fail(409, 'Someone already bought this');
     if (row.boughtBy === uid) return { ok: true };
     Object.assign(row, { boughtBy: uid, boughtName: p.name, boughtAt: now() });
   } else {
